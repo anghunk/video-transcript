@@ -1896,6 +1896,83 @@ input[type="color"] {
   margin-top: 16px;
 }
 
+.subtitle-backup {
+  margin-top: 24px;
+  padding-top: 20px;
+  display: grid;
+  gap: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.subtitle-backup p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.subtitle-backup .secondary-button {
+  width: 100%;
+}
+
+.subtitle-import {
+  min-width: 0;
+  margin-bottom: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.workspace-tab-panel > .subtitle-import {
+  margin-bottom: 0;
+  padding: 14px 14px 0;
+}
+
+.subtitle-backup .subtitle-import {
+  margin-bottom: 0;
+}
+
+.subtitle-import-description,
+.subtitle-import-hint,
+.subtitle-import-summary {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.subtitle-import-preview {
+  min-width: 0;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.subtitle-import-summary {
+  color: var(--text);
+}
+
+.subtitle-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.subtitle-import-actions button {
+  flex: 1 1 auto;
+}
+
+.subtitle-backup .subtitle-import-actions .secondary-button {
+  width: auto;
+}
+
+.subtitle-import .error-line {
+  margin: 0;
+}
+
 .primary-button.compact {
   min-height: 32px;
   padding: 0 12px;
@@ -4141,7 +4218,7 @@ input[type="color"] {
 }
 
 .project-icon-button:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: 0.55;
 }
 

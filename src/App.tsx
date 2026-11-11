@@ -36,12 +36,13 @@ import { AsrPanel } from './components/AsrPanel';
 import { ExportPanel } from './components/ExportPanel';
 import { FullscreenPreview } from './components/FullscreenPreview';
 import { SegmentList } from './components/SegmentList';
+import { SubtitleImportPanel } from './components/SubtitleImportPanel';
 import { StylePanel } from './components/StylePanel';
 import { Timeline } from './components/Timeline';
 import { UploadScreen } from './components/UploadScreen';
 import { ProjectsScreen } from './components/ProjectsScreen';
 import { DEFAULT_STYLE, hasActiveSubtitle, renderSubtitleOverlay } from './lib/render';
-import { createSegmentId, clampSegment, sortSegments } from './lib/subtitles';
+import { createSegmentId, clampSegment, downloadSubtitlesBackup, sortSegments } from './lib/subtitles';
 import { formatBytes, formatClock } from './lib/format';
 import type { SourceMediaRuntime } from './lib/media';
 import { createVideoThumbnail } from './lib/thumbnail';
@@ -700,6 +701,20 @@ function App() {
     setWorkspaceTab('subtitles');
   }
 
+  /**
+   * 应用已预览确认的字幕备份，保留文件中的时间码并交由工作台自动保存。
+   * @param imported 已解析且包含新 ID 的字幕段。
+   * @param mode replace 替换现有字幕，append 按原时间码合并现有字幕。
+   */
+  function handleImportSubtitles(imported: SubtitleSegment[], mode: 'replace' | 'append'): void {
+    if (!media || exporting) return;
+    setSegments((current) => sortSegments(mode === 'replace' ? imported : [...current, ...imported]));
+    setSelectedId(null);
+    timelineSelectionTimeRef.current = null;
+    setError('');
+    setWorkspaceTab('subtitles');
+  }
+
   useEffect(() => {
     function handleGlobalKeyDown(event: KeyboardEvent) {
       if (!media || exporting || fullscreenPreviewOpen || event.isComposing) return;
@@ -880,6 +895,19 @@ function App() {
     );
   }
 
+  /** 直接备份工作台的最新字幕，包含尚未写入本地存储的编辑。 */
+  function handleBackupSubtitles(): void {
+    try {
+      setError('');
+      const projectName = workspaceStateRef.current?.name ?? createProjectName(media?.info.name ?? '');
+      if (!downloadSubtitlesBackup(segments, projectName)) {
+        setError(t('backup.empty'));
+      }
+    } catch {
+      setError(t('backup.failed'));
+    }
+  }
+
   async function handleExport() {
     if (!media || !media.videoTrack || !media.videoConfig) return;
     setExporting(true);
@@ -957,6 +985,22 @@ function App() {
     }
   }
 
+  /** 读取项目的字幕并下载备份，无需读取或解析缓存视频。 */
+  async function handleBackupProjectSubtitles(projectId: string): Promise<void> {
+    setProjectsError('');
+    try {
+      const project = await loadProject(projectId);
+      if (!project) throw new Error(t('projects.notFound'));
+      if (!downloadSubtitlesBackup(project.segments, project.name)) {
+        setProjectsError(t('backup.empty'));
+      }
+    } catch (caughtError) {
+      setProjectsError(
+        caughtError instanceof Error ? caughtError.message : t('backup.failed'),
+      );
+    }
+  }
+
   async function handleDeleteProject(projectId: string) {
     try {
       await deleteStoredProject(projectId);
@@ -1004,6 +1048,7 @@ function App() {
           onOpen={openProject}
           onRelink={(projectId) => requestUpload({ type: 'relink', projectId })}
           onRename={handleRenameProject}
+          onBackupSubtitles={handleBackupProjectSubtitles}
           onDelete={handleDeleteProject}
           onDropFile={(file) => void createProjectFromFile(file)}
         />
@@ -1190,35 +1235,43 @@ function App() {
 
             <div ref={workspacePanelRef} className="workspace-tab-panel" role="tabpanel">
               {workspaceTab === 'subtitles' && (
-                <SegmentList
-                  segments={sortedSegments}
-                  selectedId={selectedId}
-                  currentTime={currentTime}
-                  onAdd={handleAddSegment}
-                  onSelect={(id) => {
-                    timelineSelectionTimeRef.current = null;
-                    setSelectedId(id);
-                    const segment = segments.find((item) => item.id === id);
-                    if (segment) handleSeek(segment.start);
-                  }}
-                  onChangeText={(id, text) => updateSegmentById(id, { text })}
-                  onChangeStart={(id, value) => {
-                    const segment = segments.find((item) => item.id === id);
-                    if (!segment) return;
-                    updateSegmentById(id, { start: Math.max(0, Math.min(value, segment.end - 0.08)) });
-                  }}
-                  onChangeEnd={(id, value) => {
-                    const segment = segments.find((item) => item.id === id);
-                    if (!segment) return;
-                    updateSegmentById(id, { end: Math.min(duration, Math.max(value, segment.start + 0.08)) });
-                  }}
-                  onDelete={(id) => {
-                    setSelectedId(id);
-                    setTimeout(() => handleDeleteSegment(), 0);
-                  }}
-                  defaultDuration={defaultDuration}
-                  onChangeDefaultDuration={setDefaultDuration}
-                />
+                <>
+                  <SubtitleImportPanel
+                    key={loadedProjectId}
+                    disabled={exporting}
+                    existingCount={segments.length}
+                    onApply={handleImportSubtitles}
+                  />
+                  <SegmentList
+                    segments={sortedSegments}
+                    selectedId={selectedId}
+                    currentTime={currentTime}
+                    onAdd={handleAddSegment}
+                    onSelect={(id) => {
+                      timelineSelectionTimeRef.current = null;
+                      setSelectedId(id);
+                      const segment = segments.find((item) => item.id === id);
+                      if (segment) handleSeek(segment.start);
+                    }}
+                    onChangeText={(id, text) => updateSegmentById(id, { text })}
+                    onChangeStart={(id, value) => {
+                      const segment = segments.find((item) => item.id === id);
+                      if (!segment) return;
+                      updateSegmentById(id, { start: Math.max(0, Math.min(value, segment.end - 0.08)) });
+                    }}
+                    onChangeEnd={(id, value) => {
+                      const segment = segments.find((item) => item.id === id);
+                      if (!segment) return;
+                      updateSegmentById(id, { end: Math.min(duration, Math.max(value, segment.start + 0.08)) });
+                    }}
+                    onDelete={(id) => {
+                      setSelectedId(id);
+                      setTimeout(() => handleDeleteSegment(), 0);
+                    }}
+                    defaultDuration={defaultDuration}
+                    onChangeDefaultDuration={setDefaultDuration}
+                  />
+                </>
               )}
               {workspaceTab === 'asr' && media && (
                 <AsrPanel
@@ -1236,16 +1289,20 @@ function App() {
               )}
               {workspaceTab === 'export' && (
                 <ExportPanel
+                  key={loadedProjectId}
                   quality={quality}
                   includeAudio={includeAudio}
                   exporting={exporting}
                   progress={exportProgress}
                   phase={exportPhase}
                   segmentsCount={segments.length}
+                  canBackupSubtitles={segments.some((segment) => segment.text.trim().length > 0)}
                   error=""
                   onQualityChange={setQuality}
                   onIncludeAudioChange={setIncludeAudio}
                   onExport={() => void handleExport()}
+                  onBackupSubtitles={handleBackupSubtitles}
+                  onImportSubtitles={handleImportSubtitles}
                 />
               )}
             </div>

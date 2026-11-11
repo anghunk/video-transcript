@@ -2,6 +2,7 @@ import { useRef, useState, type DragEvent as ReactDragEvent, type FormEvent } fr
 import { useTranslation } from 'react-i18next';
 import {
   Check,
+  FileDown,
   FileVideo,
   FolderOpen,
   HardDrive,
@@ -35,6 +36,7 @@ interface ProjectsScreenProps {
   onOpen: (projectId: string) => void;
   onRelink: (projectId: string) => void;
   onRename: (projectId: string, name: string) => Promise<void>;
+  onBackupSubtitles: (projectId: string) => Promise<void>;
   onDelete: (projectId: string) => Promise<void>;
   onDropFile: (file: File) => void;
 }
@@ -68,6 +70,7 @@ export function ProjectsScreen({
   onOpen,
   onRelink,
   onRename,
+  onBackupSubtitles,
   onDelete,
   onDropFile,
 }: ProjectsScreenProps) {
@@ -114,6 +117,16 @@ export function ProjectsScreen({
     try {
       await onDelete(pendingDelete.id);
       setPendingDelete(null);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  /** 下载指定项目的字幕备份，读取期间禁用该项目的操作。 */
+  async function backupSubtitles(projectId: string): Promise<void> {
+    setBusyId(projectId);
+    try {
+      await onBackupSubtitles(projectId);
     } finally {
       setBusyId(null);
     }
@@ -286,6 +299,18 @@ export function ProjectsScreen({
                       <div className="project-card-title-row">
                         <h2 title={project.name}>{project.name}</h2>
                         <div className="project-card-actions">
+                          <button
+                            type="button"
+                            className="project-icon-button"
+                            title={project.segmentCount > 0
+                              ? t('backup.button')
+                              : t('backup.empty')}
+                            aria-label={t('backup.projectLabel', { name: project.name })}
+                            onClick={() => void backupSubtitles(project.id)}
+                            disabled={isBusy || project.segmentCount === 0}
+                          >
+                            <FileDown size={15} />
+                          </button>
                           <button
                             type="button"
                             className="project-icon-button"

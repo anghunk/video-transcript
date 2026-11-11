@@ -1,6 +1,7 @@
-import { Clapperboard, Download } from 'lucide-react';
+import { Clapperboard, Download, FileDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { ExportQuality } from '../types';
+import type { ExportQuality, SubtitleSegment } from '../types';
+import { SubtitleImportPanel } from './SubtitleImportPanel';
 
 const QUALITY_META: Array<{ value: ExportQuality; labelKey: string; hintKey: string }> = [
   { value: 'native', labelKey: 'export.qualities.native.label', hintKey: 'export.qualities.native.hint' },
@@ -15,10 +16,13 @@ interface ExportPanelProps {
   progress: number;
   phase: string;
   segmentsCount: number;
+  canBackupSubtitles: boolean;
   error: string;
   onQualityChange: (value: ExportQuality) => void;
   onIncludeAudioChange: (value: boolean) => void;
   onExport: () => void;
+  onBackupSubtitles: () => void;
+  onImportSubtitles: (segments: SubtitleSegment[], mode: 'replace' | 'append') => void;
 }
 
 export function ExportPanel({
@@ -28,10 +32,13 @@ export function ExportPanel({
   progress,
   phase,
   segmentsCount,
+  canBackupSubtitles,
   error,
   onQualityChange,
   onIncludeAudioChange,
   onExport,
+  onBackupSubtitles,
+  onImportSubtitles,
 }: ExportPanelProps) {
   const { t } = useTranslation();
   const qualityHintKey = QUALITY_META.find((item) => item.value === quality)?.hintKey;
@@ -83,6 +90,27 @@ export function ExportPanel({
           {t('export.button')}
         </button>
       )}
+
+      <section className="subtitle-backup" aria-labelledby="subtitle-backup-title">
+        <div>
+          <h3 id="subtitle-backup-title">{t('backup.title')}</h3>
+          <p>{t('backup.description')}</p>
+        </div>
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={onBackupSubtitles}
+          disabled={!canBackupSubtitles}
+        >
+          <FileDown size={17} />
+          {t('backup.button')}
+        </button>
+        <SubtitleImportPanel
+          disabled={exporting}
+          existingCount={segmentsCount}
+          onApply={onImportSubtitles}
+        />
+      </section>
 
       {error && <div className="error-line" role="alert">{error}</div>}
     </div>
